@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LivePoll</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--ink:#1c1d29;--muted:#6b6f80;--line:#e3e5ee;--accent:#5b4bff;--soft:#eeecff;--danger:#e5484d;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3{margin:.2rem 0 .8rem}
+a{color:var(--accent)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:.6rem 1rem;background:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.danger{background:var(--danger)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,textarea,select{font:inherit;width:100%;padding:.6rem .75rem;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+:focus-visible{outline:3px solid #a79fff;outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:1.25rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:1.25rem}
+.row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1.4fr;gap:1rem;align-items:start}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+.muted{color:var(--muted)} .small{font-size:.85rem} .err{color:var(--danger);font-size:.9rem;min-height:1.2em;margin:.4rem 0 0}
+.banner{background:#fff6d6;border:1px solid #f1d98a;padding:.6rem .9rem;border-radius:10px;font-size:.9rem;margin-bottom:1rem}
+.brand{font-weight:800;font-size:1.35rem;letter-spacing:-.02em}.brand span{color:var(--accent)}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;gap:.6rem;flex-wrap:wrap}
+.li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.8rem 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.li:last-child{border-bottom:0}
+.code{font-family:ui-monospace,Consolas,monospace;font-weight:700;letter-spacing:.08em}
+.stack>*+*{margin-top:.6rem}
+/* editor */
+.topbar{height:60px;display:flex;align-items:center;gap:.6rem;padding:0 1rem;background:#fff;border-bottom:1px solid var(--line)}
+.topbar input{max-width:340px;font-weight:700}
+.editor{display:grid;grid-template-columns:250px 1fr 340px;height:calc(100vh - 60px)}
+.side{border-right:1px solid var(--line);overflow:auto;padding:.75rem;background:#fff}
+.thumb{display:flex;gap:.5rem;align-items:flex-start;padding:.55rem;border-radius:10px;border:2px solid transparent;cursor:pointer;margin-bottom:.35rem;background:var(--bg)}
+.thumb.active{border-color:var(--accent);background:var(--soft)}
+.thumb .n{font-weight:700;color:var(--muted);min-width:1.2rem}
+.thumb .t{font-size:.85rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.addbox{margin-top:.8rem;padding-top:.8rem;border-top:1px solid var(--line)}
+.canvas{padding:1.5rem;overflow:auto;display:flex;align-items:center;justify-content:center}
+.preview{width:100%;max-width:900px;aspect-ratio:16/9;border-radius:14px;overflow:hidden;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.panel{border-left:1px solid var(--line);background:#fff;overflow:auto;padding:1rem}
+.panel label,.lbl{display:block;font-size:.75rem;font-weight:700;color:var(--muted);margin:.9rem 0 .35rem;text-transform:uppercase;letter-spacing:.05em}
+@media(max-width:1000px){.editor{grid-template-columns:1fr;height:auto}.side{border-right:0;border-bottom:1px solid var(--line);display:flex;overflow-x:auto;gap:.4rem}.thumb{min-width:150px}.addbox{min-width:220px;margin:0;padding:0;border:0}.panel{border-left:0}.topbar{height:auto;flex-wrap:wrap;padding:.6rem}}
+/* stage (shared by preview + presenter) */
+.stage{position:absolute;inset:0;container-type:size;color:#fff;background:radial-gradient(circle at 15% 0%,#2f2d78,#14152b 62%);display:flex;flex-direction:column;padding:5cqh 5cqw 8cqh}
+.stage h1{font-size:4.6cqw;margin:0 0 3cqh;line-height:1.15;font-weight:800}
+.stage .body{font-size:2.7cqw;white-space:pre-wrap;opacity:.92;line-height:1.45}
+.stage .cgrid{display:grid;grid-template-columns:1fr 1fr;gap:3cqw;flex:1;min-height:0}
+.stage .cgrid img{width:100%;height:100%;object-fit:contain;min-height:0}
+.stage .meta{position:absolute;bottom:2.5cqh;right:3cqw;font-size:1.7cqw;opacity:.75}
+.stage.img{padding:0;background:#000}.stage.img img{width:100%;height:100%;object-fit:contain}
+.stage .caption{position:absolute;left:0;right:0;bottom:0;padding:2.5cqh 3cqw;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:2.4cqw}
+.bars{flex:1;display:flex;gap:2.5cqw;align-items:flex-end;min-height:0}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}
+.bar-val{font-size:2.1cqw;font-weight:700;margin-bottom:.8cqh;white-space:nowrap}
+.bar-track{flex:1;width:100%;display:flex;align-items:flex-end;min-height:0}
+.bar{width:100%;border-radius:1cqw 1cqw 0 0;transition:height .7s cubic-bezier(.2,.8,.2,1);min-height:.6cqh;height:0}
+.bar-lbl{font-size:1.8cqw;margin-top:1.2cqh;text-align:center;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}
+.cloud{flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;align-items:center;gap:1.5cqh 2.2cqw;overflow:hidden;min-height:0}
+.cloud span{font-weight:800;line-height:1.05;transition:font-size .5s}
+.cards{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(24cqw,1fr));gap:1.5cqw;overflow:hidden;align-content:start;min-height:0}
+.cards>div{background:rgba(255,255,255,.1);border-radius:1cqw;padding:1.6cqh 1.6cqw;font-size:1.8cqw;border-left:.5cqw solid;line-height:1.35;word-break:break-word}
+.scale-wrap{flex:1;display:flex;gap:5cqw;min-height:0}
+.scale-side{display:flex;flex-direction:column;justify-content:center;min-width:20cqw}
+.scale-avg{font-size:10cqw;font-weight:800;line-height:1}
+.scale-side .s1{font-size:1.9cqw;opacity:.8;margin-top:1cqh}
+.note{flex:1;display:flex;align-items:center;justify-content:center;font-size:2.6cqw;opacity:.65;text-align:center}
+/* presenter */
+.present{position:fixed;inset:0;background:#0b0c1d;display:flex;flex-direction:column;color:#cfd0ea}
+.joinbar{display:flex;justify-content:space-between;align-items:center;padding:.55rem 1.1rem;font-size:1.05rem;gap:1rem;flex-wrap:wrap}
+.joinbar b{color:#fff}
+.stagebox{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 1rem}
+.frame{position:relative;width:min(100%,calc((100vh - 125px)*16/9));aspect-ratio:16/9;border-radius:12px;overflow:hidden}
+.controls{display:flex;justify-content:center;align-items:center;gap:.4rem;padding:.6rem;flex-wrap:wrap}
+.controls button{background:#23244a;color:#fff;padding:.5rem .85rem}
+.controls button.on{background:var(--accent)}
+.controls button.end{background:#4a2330}
+.controls .idx{min-width:4.5rem;text-align:center;color:#fff}
+.qr-overlay{position:absolute;inset:0;background:rgba(11,12,29,.97);display:flex;align-items:center;justify-content:center;gap:3.5rem;color:#fff;z-index:5;flex-wrap:wrap;text-align:center;padding:1rem}
+.qr-overlay[hidden]{display:none}
+.qr-box{background:#fff;padding:16px;border-radius:12px;color:#000}
+/* audience */
+.aud{max-width:520px;margin:0 auto;padding:1.25rem;min-height:100vh}
+.aud h2{font-size:1.4rem;line-height:1.3}
+.opt{display:block;width:100%;text-align:left;background:#fff;color:var(--ink);border:2px solid var(--line);padding:1rem;margin-bottom:.6rem;border-radius:12px}
+.opt.sel{border-color:var(--accent);background:var(--soft)}
+.nums{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem}
+.nums .opt{text-align:center;padding:.9rem 0;margin:0;font-size:1.15rem}
+.done{text-align:center;padding:2.5rem 0}
+.big{font-size:2.6rem}
+.full{width:100%;padding:.9rem;font-size:1.05rem;margin-top:.6rem}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#1c1d29;color:#fff;padding:.7rem 1.1rem;border-radius:10px;transition:transform .3s;z-index:99;max-width:90vw}
+#toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ===== 1) CONFIG — paste your Supabase values (Project Settings › API). Leave empty for demo mode. ===== */
+const CONFIG = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' };
+
+/* ===== helpers ===== */
+// Safe storage: falls back to memory when the page runs in a sandbox/preview that blocks localStorage
+const store = (() => { try { const k = '__lp_test'; window.localStorage.setItem(k, '1'); window.localStorage.removeItem(k); return window.localStorage; }
+  catch { const m = new Map(); return {getItem:k => m.has(k) ? m.get(k) : null, setItem:(k, v) => m.set(k, String(v)), removeItem:k => m.delete(k)}; } })();
+window.addEventListener('error', e => { const a = document.getElementById('app'); if (a && !a.innerHTML.trim()) a.innerHTML = '<div style="padding:2rem;font-family:system-ui">LivePoll could not start here: ' + String(e.message).replace(/</g,'&lt;') + '<br><br>Open the file directly in Edge/Chrome or from your GitHub Pages link.</div>'; });
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+const safeImg = u => /^(data:image\/|https:\/\/)/.test(u || '') ? u : '';
+const range = (a, b) => Array.from({length: b - a + 1}, (_, i) => a + i);
+const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const genCode = () => String(Math.floor(100000 + Math.random() * 900000));
+const fmtCode = c => c ? c.slice(0, 3) + ' ' + c.slice(3) : '';
+const joinUrl = code => location.origin + location.pathname + '#/join/' + code;
+const baseUrl = () => (location.host + location.pathname).replace(/index\.html$/, '') || location.href.split('#')[0];
+const COLORS = ['#8b7dff','#19d3c5','#ff9a4d','#ff6b98','#4db4ff','#ffd84d','#9be15d','#d291ff'];
+const voterId = store.getItem('lp_voter') || (() => { const v = uid(); store.setItem('lp_voter', v); return v; })();
+function toast(msg){ let t = $('#toast'); if (!t){ t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); } t.textContent = msg; t.className = 'show'; clearTimeout(t._h); t._h = setTimeout(() => t.className = '', 3500); }
+
+const TYPES = {
+  mc:        {label:'Multiple choice', icon:'📊', interactive:true},
+  wordcloud: {label:'Word cloud',      icon:'☁️', interactive:true},
+  open:      {label:'Open ended',      icon:'💬', interactive:true},
+  scale:     {label:'Rating scale',    icon:'⭐', interactive:true},
+  content:   {label:'Content slide',   icon:'📝', interactive:false},
+  image:     {label:'Image slide',     icon:'🖼️', interactive:false},
+};
+function newSlide(type){
+  const s = {id: uid().replace(/-/g,'').slice(0, 10), type, title:'', round:0};
+  if (type === 'mc') Object.assign(s, {title:'Your question here', options:['Option A','Option B','Option C']});
+  if (type === 'wordcloud') Object.assign(s, {title:'Describe it in one word', entries:3});
+  if (type === 'open') Object.assign(s, {title:'What do you think about…?', entries:1});
+  if (type === 'scale') Object.assign(s, {title:'How would you rate…?', max:5, minLabel:'Poor', maxLabel:'Excellent'});
+  if (type === 'content') Object.assign(s, {title:'Slide title', body:'Key message', image:''});
+  if (type === 'image') Object.assign(s, {image:''});
+  return s;
+}
+const stripImages = p => p && ({...p, slides: (p.slides || []).map(({image, ...rest}) => rest)});
+
+/* ===== 2) Demo backend (this browser only, syncs between tabs) ===== */
+let bc = null; try { bc = 'BroadcastChannel' in window ? new BroadcastChannel('livepoll') : null; } catch { bc = null; }
+const listeners = new Set();
+if (bc) bc.onmessage = e => listeners.forEach(f => f(e.data));
+const emit = m => { bc && bc.postMessage(m); listeners.forEach(f => f(m)); };
+const LS = { get(k, d){ try { return JSON.parse(store.getItem(k)) ?? d; } catch { return d; } },
+             set(k, v){ try { store.setItem(k, JSON.stringify(v)); } catch(e){ throw new Error('Browser storage is full — use fewer/smaller images or connect Supabase.'); } } };
+const LocalBackend = {
+  mode:'demo',
+  async getUser(){ return {id:'local', email:'Demo mode'}; },
+  async signIn(){}, async signUp(){}, async signOut(){},
+  async list(){ return Object.values(LS.get('lp_pres', {})).sort((a, b) => b.updated_at.localeCompare(a.updated_at)); },
+  async get(id){ return LS.get('lp_pres', {})[id] || null; },
+  async create(title){
+    const all = LS.get('lp_pres', {}); let code; do { code = genCode(); } while (Object.values(all).some(p => p.code === code));
+    const p = {id:uid(), title, code, slides:[newSlide('mc')], current_index:0, show_results:true, voting_open:true, is_live:false, updated_at:new Date().toISOString()};
+    all[p.id] = p; LS.set('lp_pres', all); return p;
+  },
+  async save(p){ const all = LS.get('lp_pres', {}); all[p.id] = {...all[p.id], title:p.title, slides:p.slides, updated_at:new Date().toISOString()}; LS.set('lp_pres', all); return all[p.id]; },
+  async update(id, patch){ const all = LS.get('lp_pres', {}); Object.assign(all[id], patch); LS.set('lp_pres', all); },
+  async remove(id){ const all = LS.get('lp_pres', {}); delete all[id]; LS.set('lp_pres', all); LS.set('lp_resp', LS.get('lp_resp', []).filter(x => x.presentation_id !== id)); },
+  async byCode(code){ return stripImages(Object.values(LS.get('lp_pres', {})).find(p => p.code === code && p.is_live) || null); },
+  async submit(presentation_id, slide_id, value){
+    const p = await this.get(presentation_id); if (!p || !p.is_live || !p.voting_open) throw new Error('Voting is closed');
+    const row = {id:uid(), presentation_id, slide_id, voter_id:voterId, value, created_at:new Date().toISOString()};
+    const r = LS.get('lp_resp', []); r.push(row); LS.set('lp_resp', r); emit({t:'resp', row});
+  },
+  async responses(pid){ return LS.get('lp_resp', []).filter(x => x.presentation_id === pid); },
+  async clear(pid, sid){ LS.set('lp_resp', LS.get('lp_resp', []).filter(x => !(x.presentation_id === pid && x.slide_id === sid))); },
+  onResponses(pid, cb){ const f = m => { if (m.t === 'resp' && m.row.presentation_id === pid) cb(m.row); }; listeners.add(f); return () => listeners.delete(f); },
+  room(code, role, h){
+    const seen = new Map(); let hb, tick;
+    const f = m => { if (m.code !== code) return; if (m.t === 'state' && h.onState) h.onState(m.state); if (m.t === 'hb' && role === 'presenter') seen.set(m.voter, Date.now()); };
+    listeners.add(f);
+    if (role === 'audience'){ const beat = () => emit({t:'hb', code, voter:voterId}); beat(); hb = setInterval(beat, 4000); }
+    if (role === 'presenter' && h.onCount) tick = setInterval(() => { const now = Date.now(); for (const [k, t] of seen) if (now - t > 10000) seen.delete(k); h.onCount(seen.size); }, 1500);
+    return { send: state => emit({t:'state', code, state}), close(){ listeners.delete(f); clearInterval(hb); clearInterval(tick); } };
+  }
+};
+
+/* ===== 3) Supabase backend (real devices, real-time) ===== */
+function SupaBackend(sb){
+  const T = 'lp_presentations', R = 'lp_responses';
+  const chk = ({data, error}) => { if (error) throw error; return data; };
+  return {
+    mode:'cloud', sb,
+    async getUser(){ const {data} = await sb.auth.getSession(); return data.session?.user || null; },
+    async signIn(email, password){ chk(await sb.auth.signInWithPassword({email, password})); },
+    async signUp(email, password){ return chk(await sb.auth.signUp({email, password})); },
+    async signOut(){ await sb.auth.signOut(); },
+    async list(){ return chk(await sb.from(T).select('id,title,code,updated_at,slides').order('updated_at', {ascending:false})); },
+    async get(id){ return chk(await sb.from(T).select('*').eq('id', id).maybeSingle()); },
+    async create(title){
+      for (let i = 0; i < 5; i++){
+        const {data, error} = await sb.from(T).insert({title, code:genCode(), slides:[newSlide('mc')]}).select().single();
+        if (!error) return data; if (error.code !== '23505') throw error;
+      }
+      throw new Error('Could not generate a unique code, try again');
+    },
+    async save(p){ return chk(await sb.from(T).update({title:p.title, slides:p.slides, updated_at:new Date().toISOString()}).eq('id', p.id).select('id').single()); },
+    async update(id, patch){ chk(await sb.from(T).update(patch).eq('id', id)); },
+    async remove(id){ chk(await sb.from(T).delete().eq('id', id)); },
+    async byCode(code){ return chk(await sb.rpc('lp_live', {p_code: code})); },
+    async submit(presentation_id, slide_id, value){
+      const {error} = await sb.from(R).insert({presentation_id, slide_id, voter_id:voterId, value});
+      if (error) throw new Error(error.code === '42501' ? 'Voting is closed' : error.message);
+    },
+    async responses(pid){ return chk(await sb.from(R).select('*').eq('presentation_id', pid).order('created_at')); },
+    async clear(pid, sid){ chk(await sb.from(R).delete().eq('presentation_id', pid).eq('slide_id', sid)); },
+    onResponses(pid, cb){
+      const ch = sb.channel('lp-resp-' + pid).on('postgres_changes', {event:'INSERT', schema:'public', table:R, filter:'presentation_id=eq.' + pid}, p => cb(p.new)).subscribe();
+      return () => sb.removeChannel(ch);
+    },
+    room(code, role, h){
+      const ch = sb.channel('lp-room-' + code, {config:{presence:{key:voterId + '-' + role}, broadcast:{self:false}}});
+      ch.on('broadcast', {event:'state'}, ({payload}) => h.onState && h.onState(payload));
+      if (h.onCount) ch.on('presence', {event:'sync'}, () => h.onCount(Object.values(ch.presenceState()).filter(a => a.some(x => x.role === 'audience')).length));
+      ch.subscribe(async s => { if (s === 'SUBSCRIBED' && role === 'audience') await ch.track({role:'audience'}); });
+      return { send: state => ch.send({type:'broadcast', event:'state', payload:state}), close(){ sb.removeChannel(ch); } };
+    }
+  };
+}
+
+const wantsCloud = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+let B = LocalBackend;
+try { if (wantsCloud && window.supabase) B = SupaBackend(window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)); } catch (e){ console.error(e); }
+
+/* ===== 4) Slide rendering (shared by editor preview and presenter) ===== */
+function barsHTML(labels){
+  return `<div class="bars">${labels.map((l, i) => `<div class="bar-col"><div class="bar-val" data-v="${i}">0</div><div class="bar-track"><div class="bar" data-b="${i}" style="background:${COLORS[i % COLORS.length]}"></div></div><div class="bar-lbl">${esc(l)}</div></div>`).join('')}</div>`;
+}
+function stageHTML(s){
+  const img = safeImg(s.image);
+  if (s.type === 'image') return `<div class="stage img">${img ? `<img src="${esc(img)}" alt="">` : '<div class="note">Upload an image for this slide</div>'}${s.title ? `<div class="caption">${esc(s.title)}</div>` : ''}</div>`;
+  if (s.type === 'content') return `<div class="stage"><h1>${esc(s.title)}</h1>${img ? `<div class="cgrid"><div class="body">${esc(s.body)}</div><img src="${esc(img)}" alt=""></div>` : `<div class="body">${esc(s.body)}</div>`}</div>`;
+  let inner = '';
+  if (s.type === 'mc') inner = barsHTML(s.options || []);
+  else if (s.type === 'scale') inner = `<div class="scale-wrap"><div class="scale-side"><div class="scale-avg" data-avg>–</div><div class="s1">average (1–${s.max})</div><div class="s1">1 = ${esc(s.minLabel)} · ${s.max} = ${esc(s.maxLabel)}</div></div>${barsHTML(range(1, +s.max).map(String))}</div>`;
+  else inner = `<div class="${s.type === 'wordcloud' ? 'cloud' : 'cards'}" data-list></div>`;
+  return `<div class="stage"><h1>${esc(s.title)}</h1>${inner}<div class="note" data-hidden style="display:none">🙈 Results hidden — responses are coming in</div><div class="meta" data-count>0 responses</div></div>`;
+}
+function updateBars(root, counts, total){
+  const max = Math.max(1, ...counts);
+  counts.forEach((c, i) => {
+    const b = root.querySelector(`[data-b="${i}"]`); if (b) b.style.height = (c / max * 100) + '%';
+    const v = root.querySelector(`[data-v="${i}"]`); if (v) v.textContent = total ? `${c} · ${Math.round(c / total * 100)}%` : '0';
+  });
+}
+function updateStage(root, s, rs, show){
+  if (!TYPES[s.type]?.interactive) return;
+  const n = rs.length;
+  root.querySelector('[data-count]').textContent = n + (n === 1 ? ' response' : ' responses');
+  const body = root.querySelector('.bars, .cloud, .cards, .scale-wrap'), hid = root.querySelector('[data-hidden]');
+  body.style.display = show ? '' : 'none'; hid.style.display = show ? 'none' : 'flex';
+  if (!show) return;
+  const waiting = '<div class="note">Waiting for responses…</div>';
+  if (s.type === 'mc') updateBars(root, s.options.map((_, i) => rs.filter(r => r.value === String(i)).length), n);
+  if (s.type === 'scale'){
+    updateBars(root, range(1, +s.max).map(v => rs.filter(r => r.value === String(v)).length), n);
+    root.querySelector('[data-avg]').textContent = n ? (rs.reduce((a, r) => a + (+r.value || 0), 0) / n).toFixed(1) : '–';
+  }
+  if (s.type === 'wordcloud'){
+    const freq = new Map(); rs.forEach(r => { const w = r.value.trim().toLowerCase(); if (w) freq.set(w, (freq.get(w) || 0) + 1); });
+    const arr = [...freq].sort((a, b) => b[1] - a[1]).slice(0, 50), max = arr[0]?.[1] || 1, ord = [];
+    arr.forEach((x, i) => i % 2 ? ord.push(x) : ord.unshift(x));
+    root.querySelector('[data-list]').innerHTML = arr.length ? ord.map(([w, c]) => `<span style="font-size:${(1.8 + 5.4 * Math.sqrt(c / max)).toFixed(2)}cqw;color:${COLORS[hash(w) % COLORS.length]}" title="${c}">${esc(w)}</span>`).join('') : waiting;
+  }
+  if (s.type === 'open'){
+    root.querySelector('[data-list]').innerHTML = n ? rs.slice(-30).reverse().map(r => `<div style="border-color:${COLORS[hash(r.id + '') % COLORS.length]}">${esc(r.value)}</div>`).join('') : waiting;
+  }
+}
+
+/* ===== 5) Router ===== */
+const app = $('#app');
+let cleanups = [];
+const cleanup = () => cleanups.splice(0).forEach(f => { try { f(); } catch {} });
+async function route(){
+  cleanup();
+  const [view, arg] = location.hash.replace(/^#\/?/, '').split('/');
+  try {
+    if (view === 'join') return await viewJoin((arg || '').replace(/\D/g, ''));
+    if (view === 'edit' || view === 'present'){
+      if (!(await B.getUser())){ location.hash = '#/'; return; }
+      return view === 'edit' ? await viewEdit(arg) : await viewPresent(arg);
+    }
+    return await viewHome();
+  } catch (e){ console.error(e); app.innerHTML = `<div class="wrap"><div class="card"><h2>Something went wrong</h2><p class="err">${esc(e.message || e)}</p><a href="#/">Back to home</a></div></div>`; }
+}
+window.addEventListener('hashchange', route);
+if (B.mode === 'cloud') B.sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') if (!location.hash.startsWith('#/join')) route(); });
+
+/* ===== 6) Home ===== */
+async function viewHome(){
+  const user = await B.getUser();
+  const banner = B.mode === 'demo'
+    ? `<div class="banner">${wantsCloud ? '⚠️ Could not load Supabase — running in demo mode.' : '🧪 <b>Demo mode</b> — data stays in this browser. Test by opening the join link in a second tab. Add your Supabase keys in the file to vote from phones.'}</div>` : '';
+  const join = `<div class="card"><h2>Join</h2><p class="muted small">Enter the 6-digit code shown on screen.</p>
+    <form id="jf" class="row"><input id="jc" inputmode="numeric" autocomplete="off" placeholder="123 456" maxlength="7" aria-label="Presentation code" style="flex:1;font-size:1.3rem;letter-spacing:.1em"><button>Join</button></form><p class="err" id="je"></p></div>`;
+  let right;
+  if (!user){
+    right = `<div class="card"><h2>Presenter sign in</h2><form id="af" class="stack">
+      <input id="ae" type="email" placeholder="Email" autocomplete="email" required aria-label="Email">
+      <input id="ap" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" required minlength="6" aria-label="Password">
+      <div class="row"><button>Sign in</button><button type="button" class="ghost" id="asu">Create account</button></div><p class="err" id="aerr"></p></form></div>`;
+  } else {
+    const list = await B.list();
+    right = `<div class="card"><h2>My presentations</h2>
+      <form id="nf" class="row" style="margin-bottom:.6rem"><input id="nt" placeholder="New presentation title" maxlength="120" aria-label="New presentation title" style="flex:1"><button>+ Create</button></form>
+      ${list.length ? list.map(p => `<div class="li"><div><b>${esc(p.title)}</b><div class="muted small">${(p.slides || []).length} slides · code <span class="code">${fmtCode(p.code)}</span></div></div>
+        <div class="row"><button type="button" class="ghost" data-edit="${p.id}">Edit</button><button type="button" data-present="${p.id}">▶ Present</button><button type="button" class="ghost" data-del="${p.id}" aria-label="Delete ${esc(p.title)}">🗑</button></div></div>`).join('')
+        : '<p class="muted">No presentations yet — create your first one above.</p>'}</div>`;
+  }
+  app.innerHTML = `<div class="wrap"><div class="head"><div class="brand">Live<span>Poll</span></div>${user && B.mode === 'cloud' ? `<div class="row small muted">${esc(user.email)} <button type="button" class="ghost" id="so">Sign out</button></div>` : ''}</div>${banner}<div class="grid2">${join}${right}</div></div>`;
+
+  $('#jf').addEventListener('submit', e => { e.preventDefault(); const c = $('#jc').value.replace(/\D/g, ''); if (c.length !== 6) { $('#je').textContent = 'Codes have 6 digits.'; return; } location.hash = '#/join/' + c; });
+  $('#so')?.addEventListener('click', () => B.signOut());
+  const af = $('#af');
+  if (af){
+    const go = async up => {
+      $('#aerr').textContent = ''; if (!af.reportValidity()) return;
+      try {
+        if (up){ const d = await B.signUp($('#ae').value, $('#ap').value); if (!d.session) { $('#aerr').textContent = 'Account created — check your email to confirm, then sign in.'; return; } }
+        else await B.signIn($('#ae').value, $('#ap').value);
+        route();
+      } catch (e){ $('#aerr').textContent = e.message; }
+    };
+    af.addEventListener('submit', e => { e.preventDefault(); go(false); });
+    $('#asu').addEventListener('click', () => go(true));
+  }
+  $('#nf')?.addEventListener('submit', async e => { e.preventDefault(); try { const p = await B.create($('#nt').value.trim() || 'Untitled presentation'); location.hash = '#/edit/' + p.id; } catch (er){ toast(er.message); } });
+  app.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => location.hash = '#/edit/' + b.dataset.edit));
+  app.querySelectorAll('[data-present]').forEach(b => b.addEventListener('click', () => location.hash = '#/present/' + b.dataset.present));
+  app.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => { if (confirm('Delete this presentation and all its responses?')) { try { await B.remove(b.dataset.del); route(); } catch (e){ toast(e.message); } } }));
+}
+
+/* ===== 7) Editor ===== */
+function fileToDataUrl(file, maxW = 1600, q = 0.78){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const sc = Math.min(1, maxW / img.width), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q)); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read ' + file.name)); };
+    img.src = url;
+  });
+}
+async function viewEdit(id){
+  const p = await B.get(id);
+  if (!p){ app.innerHTML = '<div class="wrap"><div class="card"><h2>Presentation not found</h2><a href="#/">Back</a></div></div>'; return; }
+  let sel = 0, saveT = null, pending = null;
+  app.innerHTML = `<div class="topbar"><button class="ghost" id="back" type="button" aria-label="Back to home">←</button><input id="ptitle" value="${esc(p.title)}" maxlength="120" aria-label="Presentation title"><span class="muted small" id="saved">Saved</span><span style="flex:1"></span><span class="muted small">Code <span class="code">${fmtCode(p.code)}</span></span><button id="present" type="button">▶ Present</button></div>
+    <div class="editor"><aside class="side" id="side"></aside><main class="canvas"><div class="preview" id="pv"></div></main><section class="panel" id="panel"></section></div>`;
+  const doSave = async () => { pending = null; try { await B.save(p); $('#saved').textContent = 'Saved ✓'; } catch (e){ $('#saved').textContent = 'Save failed'; toast(e.message); } };
+  const save = () => { $('#saved').textContent = 'Saving…'; clearTimeout(saveT); pending = doSave; saveT = setTimeout(doSave, 600); };
+  const flush = async () => { clearTimeout(saveT); if (pending) await pending(); };
+  cleanups.push(() => { if (pending) { clearTimeout(saveT); pending(); } });
+
+  const side = $('#side'), panel = $('#panel');
+  function renderSide(){
+    side.innerHTML = p.slides.map((s, i) => `<div class="thumb ${i === sel ? 'active' : ''}" data-i="${i}" role="button" tabindex="0"><span class="n">${i + 1}</span><span>${TYPES[s.type].icon}</span><span class="t">${esc(s.title || TYPES[s.type].label)}</span></div>`).join('') +
+      `<div class="addbox"><span class="lbl">Add slide</span><select id="addType" aria-label="Slide type to add">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v.icon} ${v.label}</option>`).join('')}</select>
+      <button id="addBtn" type="button" style="width:100%;margin-top:.45rem">+ Add slide</button>
+      <button id="impBtn" class="ghost" type="button" style="width:100%;margin-top:.45rem">⤓ Import slide images</button><input type="file" id="impFile" accept="image/*" multiple hidden>
+      <p class="muted small">Sharing a PowerPoint? In PowerPoint use <b>File › Export</b> and save as PNG, then import all images here.</p></div>`;
+  }
+  function renderPreview(){ const s = p.slides[sel], pv = $('#pv'); pv.innerHTML = s ? stageHTML(s) : ''; if (s) updateStage(pv, s, [], true); }
+  function renderPanel(){
+    const s = p.slides[sel];
+    if (!s){ panel.innerHTML = '<p class="muted">Add a slide to begin.</p>'; return; }
+    const t = s.type; let h = `<label for="f-type">Slide type</label><select id="f-type" data-f="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === t ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}</select>`;
+    h += `<label for="f-title">${t === 'image' ? 'Caption (optional)' : TYPES[t].interactive ? 'Question' : 'Heading'}</label><input id="f-title" data-f="title" value="${esc(s.title)}" maxlength="160">`;
+    if (t === 'content') h += `<label for="f-body">Body</label><textarea id="f-body" data-f="body" rows="6" maxlength="1200">${esc(s.body)}</textarea>`;
+    if (t === 'content' || t === 'image') h += `<label>Image</label><div class="row"><button class="ghost" type="button" data-act="pickimg">${s.image ? 'Replace image' : 'Upload image'}</button>${s.image ? '<button class="ghost" type="button" data-act="rmimg">Remove</button>' : ''}</div><input type="file" accept="image/*" id="imgfile" hidden>`;
+    if (t === 'mc') h += `<label>Options</label>${s.options.map((o, i) => `<div class="row" style="margin-bottom:.4rem;flex-wrap:nowrap"><input data-opt="${i}" value="${esc(o)}" maxlength="80" aria-label="Option ${i + 1}"><button class="ghost" type="button" data-act="rmopt" data-i="${i}" aria-label="Remove option ${i + 1}" ${s.options.length <= 2 ? 'disabled' : ''}>✕</button></div>`).join('')}<button class="ghost" type="button" data-act="addopt" ${s.options.length >= 8 ? 'disabled' : ''}>+ Add option</button>`;
+    if (t === 'wordcloud' || t === 'open') h += `<label for="f-ent">${t === 'wordcloud' ? 'Words' : 'Answers'} per participant</label><select id="f-ent" data-f="entries">${[1,2,3,4,5].map(n => `<option ${+s.entries === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    if (t === 'scale') h += `<label for="f-max">Scale</label><select id="f-max" data-f="max"><option value="5" ${+s.max === 5 ? 'selected' : ''}>1 – 5</option><option value="10" ${+s.max === 10 ? 'selected' : ''}>1 – 10</option></select>
+      <label for="f-lo">Low label</label><input id="f-lo" data-f="minLabel" value="${esc(s.minLabel)}" maxlength="30"><label for="f-hi">High label</label><input id="f-hi" data-f="maxLabel" value="${esc(s.maxLabel)}" maxlength="30">`;
+    h += `<label>Slide</label><div class="row"><button class="ghost" type="button" data-act="up" aria-label="Move up" ${sel === 0 ? 'disabled' : ''}>↑</button><button class="ghost" type="button" data-act="down" aria-label="Move down" ${sel === p.slides.length - 1 ? 'disabled' : ''}>↓</button><button class="ghost" type="button" data-act="dup">Duplicate</button><button class="danger" type="button" data-act="del">Delete</button></div>`;
+    panel.innerHTML = h;
+  }
+  const renderAll = () => { sel = Math.max(0, Math.min(sel, p.slides.length - 1)); renderSide(); renderPreview(); renderPanel(); };
+
+  side.addEventListener('click', async e => {
+    const th = e.target.closest('.thumb'); if (th){ sel = +th.dataset.i; renderAll(); return; }
+    if (e.target.id === 'addBtn'){ p.slides.splice(sel + 1, 0, newSlide($('#addType').value)); sel = p.slides.length ? sel + 1 : 0; if (p.slides.length === 1) sel = 0; renderAll(); save(); }
+    if (e.target.id === 'impBtn') $('#impFile').click();
+  });
+  side.addEventListener('keydown', e => { const th = e.target.closest('.thumb'); if (th && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); sel = +th.dataset.i; renderAll(); } });
+  side.addEventListener('change', async e => {
+    if (e.target.id !== 'impFile') return;
+    const files = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+    let at = p.slides.length ? sel + 1 : 0;
+    for (let i = 0; i < files.length; i++){
+      toast(`Importing ${i + 1} of ${files.length}…`);
+      try { const s = newSlide('image'); s.image = await fileToDataUrl(files[i]); p.slides.splice(at++, 0, s); } catch (er){ toast(er.message); }
+    }
+    sel = Math.max(0, at - 1); renderAll(); save();
+  });
+  panel.addEventListener('input', e => {
+    const s = p.slides[sel], f = e.target.dataset.f;
+    if (e.target.dataset.opt !== undefined){ s.options[+e.target.dataset.opt] = e.target.value; renderPreview(); save(); return; }
+    if (f && e.target.tagName !== 'SELECT'){ s[f] = e.target.value; renderPreview(); if (f === 'title') renderSide(); save(); }
+  });
+  panel.addEventListener('change', async e => {
+    const s = p.slides[sel], f = e.target.dataset.f;
+    if (f === 'type'){ const n = newSlide(e.target.value); n.id = s.id; n.round = s.round || 0; if (s.title && TYPES[n.type].interactive === TYPES[s.type].interactive) n.title = s.title; p.slides[sel] = n; renderAll(); save(); }
+    else if (f === 'entries' || f === 'max'){ s[f] = +e.target.value; renderPreview(); save(); }
+    else if (e.target.id === 'imgfile' && e.target.files[0]){ try { s.image = await fileToDataUrl(e.target.files[0]); renderPreview(); renderPanel(); save(); } catch (er){ toast(er.message); } }
+  });
+  panel.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return; const s = p.slides[sel], a = b.dataset.act;
+    if (a === 'pickimg') return $('#imgfile').click();
+    if (a === 'rmimg') s.image = '';
+    if (a === 'addopt' && s.options.length < 8) s.options.push('Option ' + String.fromCharCode(65 + s.options.length));
+    if (a === 'rmopt' && s.options.length > 2) s.options.splice(+b.dataset.i, 1);
+    if (a === 'up' && sel > 0){ [p.slides[sel - 1], p.slides[sel]] = [p.slides[sel], p.slides[sel - 1]]; sel--; }
+    if (a === 'down' && sel < p.slides.length - 1){ [p.slides[sel + 1], p.slides[sel]] = [p.slides[sel], p.slides[sel + 1]]; sel++; }
+    if (a === 'dup'){ const c = JSON.parse(JSON.stringify(s)); c.id = newSlide('mc').id; c.round = 0; p.slides.splice(sel + 1, 0, c); sel++; }
+    if (a === 'del'){ if (!confirm('Delete this slide?')) return; p.slides.splice(sel, 1); }
+    renderAll(); save();
+  });
+  $('#ptitle').addEventListener('input', e => { p.title = e.target.value || 'Untitled'; save(); });
+  $('#back').addEventListener('click', async () => { await flush(); location.hash = '#/'; });
+  $('#present').addEventListener('click', async () => { if (!p.slides.length) return toast('Add at least one slide first'); await flush(); location.hash = '#/present/' + p.id; });
+  renderAll();
+}
+
+/* ===== 8) Presenter ===== */
+async function viewPresent(id){
+  const p = await B.get(id);
+  if (!p || !p.slides?.length){ location.hash = p ? '#/edit/' + id : '#/'; return; }
+  p.current_index = Math.max(0, Math.min(p.current_index || 0, p.slides.length - 1));
+  Object.assign(p, {is_live:true, voting_open:true});
+  await B.update(id, {is_live:true, voting_open:true, current_index:p.current_index});
+  let rows = await B.responses(id);
+
+  app.innerHTML = `<div class="present">
+    <div class="joinbar"><div>Join at <b>${esc(baseUrl())}</b> · code <b class="code">${fmtCode(p.code)}</b></div><div>👥 <b id="pc">0</b> joined</div></div>
+    <div class="stagebox"><div class="frame" id="frame"></div>
+      <div class="qr-overlay" id="qro"><div class="qr-box" id="qr"></div><div><div style="font-size:1.3rem;opacity:.8">Scan the QR code or go to</div><div style="font-size:1.6rem;font-weight:700;margin:.4rem 0 1.2rem;word-break:break-all">${esc(baseUrl())}</div><div style="opacity:.8">and enter code</div><div class="code" style="font-size:4rem">${fmtCode(p.code)}</div><button type="button" id="qrc" style="margin-top:1rem">Start ▶</button></div></div></div>
+    <div class="controls"><button id="prev" type="button" aria-label="Previous slide">◀</button><span id="idx" class="idx"></span><button id="next" type="button" aria-label="Next slide">▶</button>
+      <button id="bRes" type="button" title="Show/hide results (R)">👁 Results</button><button id="bVote" type="button" title="Open/close voting (V)">🗳 Voting</button><button id="bReset" type="button" title="Clear responses for this slide">↺ Reset</button>
+      <button id="bQr" type="button" title="Show join code (Q)">QR</button><button id="bFs" type="button" title="Full screen (F)" aria-label="Full screen">⛶</button><button id="bEnd" type="button" class="end">■ End</button></div></div>`;
+  if (window.QRCode) new QRCode($('#qr'), {text:joinUrl(p.code), width:240, height:240});
+  else $('#qr').innerHTML = `<div style="max-width:240px;word-break:break-all">${esc(joinUrl(p.code))}</div>`;
+
+  const room = B.room(p.code, 'presenter', {onCount: n => { const el = $('#pc'); if (el) el.textContent = n; }});
+  const broadcast = () => room.send({current_index:p.current_index, voting_open:p.voting_open, show_results:p.show_results, is_live:p.is_live, t:Date.now()});
+  const offResp = B.onResponses(id, row => { if (!rows.some(r => r.id === row.id)){ rows.push(row); paintResults(); } });
+  const poll = B.mode === 'cloud' ? setInterval(async () => { try { rows = await B.responses(id); paintResults(); } catch {} }, 5000) : null;
+  const state = setInterval(broadcast, 15000); // late joiners / missed messages
+  const frame = $('#frame');
+  const cur = () => p.slides[p.current_index];
+  function paintResults(){ const s = cur(); updateStage(frame, s, rows.filter(r => r.slide_id === s.id), p.show_results); }
+  function render(){
+    const s = cur(), key = s.id + ':' + (s.round || 0);
+    if (frame.dataset.key !== key){ frame.innerHTML = stageHTML(s); frame.dataset.key = key; requestAnimationFrame(paintResults); } else paintResults();
+    $('#idx').textContent = `${p.current_index + 1} / ${p.slides.length}`;
+    $('#prev').disabled = p.current_index === 0; $('#next').disabled = p.current_index === p.slides.length - 1;
+    $('#bRes').classList.toggle('on', p.show_results); $('#bVote').classList.toggle('on', p.voting_open);
+    $('#bVote').textContent = p.voting_open ? '🗳 Voting open' : '🔒 Voting closed';
+    $('#bRes').textContent = p.show_results ? '👁 Results shown' : '🙈 Results hidden';
+  }
+  async function setState(patch){ Object.assign(p, patch); render(); try { await B.update(id, patch); } catch (e){ toast(e.message); } broadcast(); }
+  const go = d => { const n = p.current_index + d; if (n >= 0 && n < p.slides.length) setState({current_index:n}); };
+  const toggleQr = () => { $('#qro').hidden = !$('#qro').hidden; };
+  const fs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+  $('#prev').addEventListener('click', () => go(-1)); $('#next').addEventListener('click', () => go(1));
+  $('#bRes').addEventListener('click', () => setState({show_results:!p.show_results}));
+  $('#bVote').addEventListener('click', () => setState({voting_open:!p.voting_open}));
+  $('#bQr').addEventListener('click', toggleQr); $('#qrc').addEventListener('click', toggleQr); $('#bFs').addEventListener('click', fs);
+  $('#bReset').addEventListener('click', async () => {
+    const s = cur(); if (!TYPES[s.type].interactive || !confirm('Clear all responses for this slide? Participants will be able to answer again.')) return;
+    try { await B.clear(id, s.id); rows = rows.filter(r => r.slide_id !== s.id); s.round = (s.round || 0) + 1; await B.update(id, {slides:p.slides}); render(); broadcast(); } catch (e){ toast(e.message); }
+  });
+  $('#bEnd').addEventListener('click', async () => { await setState({is_live:false}); location.hash = '#/edit/' + id; });
+  const onKey = e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (['arrowright','pagedown',' '].includes(k)){ e.preventDefault(); go(1); }
+    else if (['arrowleft','pageup'].includes(k)){ e.preventDefault(); go(-1); }
+    else if (k === 'r') $('#bRes').click(); else if (k === 'v') $('#bVote').click(); else if (k === 'q') toggleQr(); else if (k === 'f') fs();
+  };
+  document.addEventListener('keydown', onKey);
+  cleanups.push(() => { room.close(); offResp(); clearInterval(poll); clearInterval(state); document.removeEventListener('keydown', onKey); });
+  render(); broadcast();
+}
+
+/* ===== 9) Audience ===== */
+async function viewJoin(code){
+  if (code.length !== 6){ location.hash = '#/'; return; }
+  app.innerHTML = `<div class="aud"><div class="head"><div class="brand">Live<span>Poll</span></div><span class="muted small code">${fmtCode(code)}</span></div><div id="ab" aria-live="polite"><p class="muted">Connecting…</p></div></div>`;
+  let p = null, sig = '';
+  const box = $('#ab');
+  async function load(){
+    try { p = await B.byCode(code); } catch { p = null; }
+    const s = p && p.slides[p.current_index];
+    const n = !p ? 'none' : [p.id, p.current_index, p.voting_open, JSON.stringify(s)].join('|');
+    if (n !== sig){ sig = n; draw(); }
+  }
+  function draw(){
+    if (!p){ box.innerHTML = `<div class="done"><div class="big">⏳</div><h2>Waiting for ${fmtCode(code)}</h2><p class="muted">This page updates automatically once the presenter goes live. If nothing happens, double-check the code.</p><a href="#/">Enter a different code</a></div>`; return; }
+    const s = p.slides[p.current_index];
+    if (!s || !TYPES[s.type]?.interactive){ box.innerHTML = `<div class="done"><div class="big">👀</div><h2>${esc(s?.title || 'Look at the screen')}</h2><p class="muted">The next question will appear here.</p></div>`; return; }
+    if (!p.voting_open){ box.innerHTML = `<div class="done"><div class="big">🔒</div><h2>Voting is closed</h2><p class="muted">Wait for the next question.</p></div>`; return; }
+    const key = `lp_done_${p.id}_${s.id}_${s.round || 0}`, used = +store.getItem(key) || 0;
+    const allowed = (s.type === 'mc' || s.type === 'scale') ? 1 : Math.max(1, +s.entries || 1);
+    if (used >= allowed){ box.innerHTML = `<div class="done"><div class="big">✅</div><h2>Thanks! Your response is in.</h2><p class="muted">Look at the screen for results.</p></div>`; return; }
+    let h = `<h2>${esc(s.title)}</h2>`, picked = null;
+    if (s.type === 'mc') h += s.options.map((o, i) => `<button type="button" class="opt" data-v="${i}" aria-pressed="false">${esc(o)}</button>`).join('');
+    if (s.type === 'scale') h += `<div class="nums">${range(1, +s.max).map(v => `<button type="button" class="opt" data-v="${v}" aria-pressed="false">${v}</button>`).join('')}</div><div class="row small muted" style="justify-content:space-between;margin-top:.5rem"><span>1 = ${esc(s.minLabel)}</span><span>${s.max} = ${esc(s.maxLabel)}</span></div>`;
+    if (s.type === 'wordcloud') h += `<input id="tx" maxlength="25" autocomplete="off" placeholder="Type a word or short phrase" aria-label="Your answer">`;
+    if (s.type === 'open') h += `<textarea id="tx" maxlength="250" rows="4" placeholder="Share your thoughts" aria-label="Your answer"></textarea>`;
+    if (allowed > 1) h += `<p class="muted small">${used} of ${allowed} sent</p>`;
+    h += `<button type="button" id="send" class="full" ${s.type === 'mc' || s.type === 'scale' ? 'disabled' : ''}>Submit</button><p class="err" id="serr"></p>`;
+    box.innerHTML = h;
+    const send = $('#send');
+    box.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
+      box.querySelectorAll('.opt').forEach(x => { x.classList.remove('sel'); x.setAttribute('aria-pressed', 'false'); });
+      b.classList.add('sel'); b.setAttribute('aria-pressed', 'true'); picked = b.dataset.v; send.disabled = false;
+    }));
+    const tx = $('#tx'); tx?.addEventListener('keydown', e => { if (e.key === 'Enter' && s.type === 'wordcloud'){ e.preventDefault(); send.click(); } });
+    send.addEventListener('click', async () => {
+      const value = tx ? tx.value.trim().replace(/\s+/g, ' ') : picked;
+      if (!value){ $('#serr').textContent = 'Please enter an answer first.'; return; }
+      send.disabled = true; send.textContent = 'Sending…';
+      try { await B.submit(p.id, s.id, value); store.setItem(key, used + 1); sig = ''; await load(); }
+      catch (e){ $('#serr').textContent = e.message; send.disabled = false; send.textContent = 'Submit'; }
+    });
+  }
+  const room = B.room(code, 'audience', {onState: () => load()});
+  const poll = setInterval(load, 8000);
+  cleanups.push(() => { room.close(); clearInterval(poll); });
+  await load();
+}
+
+route();
+</script>
+</body>
+</html>
